@@ -44,16 +44,20 @@ To make your router automatically download and run Tailscale in RAM on boot, add
     rm -f /etc/resolv.conf
     ln -sf /tmp/resolv.conf.d/resolv.conf.auto /etc/resolv.conf
 
-    # 2. Wait for internet connection
+    # 2. Preserve Tailscale state across future sysupgrades
+    grep -q '^/etc/tailscale' /etc/sysupgrade.conf 2>/dev/null || \
+      echo '/etc/tailscale' >> /etc/sysupgrade.conf
+
+    # 3. Wait for internet connection
     while true; do
         if ping -c 1 8.8.8.8 >/dev/null 2>&1; then
             logger -t tailscale \
               "Internet is up! Syncing time and starting Tailscale in RAM..."
 
-            # 3. Force time sync (prevents WireGuard timestamp rejections after power loss)
+            # 4. Force time sync (prevents WireGuard timestamp rejections after power loss)
             ntpd -n -q -p 0.openwrt.pool.ntp.org -p time.google.com
 
-            # 4. Download directly into RAM (/tmp) and launch Tailscale
+            # 5. Download directly into RAM (/tmp) and launch Tailscale
             wget -q \
               https://raw.githubusercontent.com/ATIK455/tailscale-openwrt/main/tailscale.combined \
               -O /tmp/tailscaled
