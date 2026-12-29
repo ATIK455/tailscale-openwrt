@@ -31,11 +31,20 @@ jobs:
           sudo apt-get install -y upx-ucl
 
       - name: Determine Tailscale Version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "${{ github.event.inputs.version }}" ]; then
-            TAG=$(curl -s https://api.github.com/repos/tailscale/tailscale/releases/latest | grep '"tag_name":' | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+            TAG=$(gh release view --repo tailscale/tailscale --json tagName -q .tagName 2>/dev/null || true)
+            if [ -z "$TAG" ]; then
+              TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/tailscale/tailscale/releases/latest | sed -n 's#.*/tag/##p')
+            fi
           else
             TAG="${{ github.event.inputs.version }}"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Error: Failed to determine Tailscale release tag." >&2
+            exit 1
           fi
           echo "TARGET_TAG=$TAG" >> $GITHUB_ENV
           echo "Selected Tailscale version: $TAG"
